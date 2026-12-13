@@ -21,6 +21,11 @@ KBUILD_DEFCONFIG := defconfig
 
 KBUILD_CFLAGS	+= -mgeneral-regs-only
 KBUILD_CFLAGS	+= -fno-pic
+KBUILD_CFLAGS	+= -mstrict-align
+
+ifeq ($(CONFIG_ARCH_MSM),y)
+KBUILD_CPPFLAGS += -I$(srctree)/arch/arm/mach-msm/include
+endif
 ifeq ($(CONFIG_CPU_BIG_ENDIAN), y)
 KBUILD_CPPFLAGS	+= -mbig-endian
 AS		+= -EB
@@ -75,6 +80,9 @@ zinstall install: vmlinux
 dtbs: scripts
 	$(Q)$(MAKE) $(build)=$(boot)/dts dtbs
 	$(Q)$(MAKE) $(build)=$(boot)/dts/qcom dtbs
+ifeq ($(CONFIG_SEC_O7_PROJECT),y)
+	$(Q)$(MAKE) $(build)=$(boot)/dts/samsung/msm8916 dtbs
+endif
 
 PHONY += vdso_install
 vdso_install:

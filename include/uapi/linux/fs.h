@@ -251,4 +251,6 @@ struct fscrypt_key {
 #define SYNC_FILE_RANGE_WRITE		2
 #define SYNC_FILE_RANGE_WAIT_AFTER	4
 
+#define RENAME_NOREPLACE	(1 << 0)	/* Don't overwrite target */
+
 #endif /* _UAPI_LINUX_FS_H */

@@ -3,7 +3,7 @@
 #include <linux/proc_fs.h>
 #include <linux/seq_file.h>
 #include <linux/i2c-gpio.h>
-#include <asm/gpio.h>
+#include <linux/gpio.h>
 #ifdef CONFIG_CHECK_SIMSLOT_COUNT_DT
 #include <linux/of_gpio.h>
 #else

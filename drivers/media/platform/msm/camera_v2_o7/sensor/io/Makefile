@@ -1,3 +1,4 @@
+LINUXINCLUDE := -I$(srctree)/drivers/media/platform/msm/camera_v2_o7/include $(LINUXINCLUDE)
 ccflags-y += -Idrivers/media/platform/msm/camera_v2_o7/
 ccflags-y += -Idrivers/media/platform/msm/camera_v2_o7/sensor
 ccflags-y += -Idrivers/media/platform/msm/camera_v2_o7/sensor/cci

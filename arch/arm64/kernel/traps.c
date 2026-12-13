@@ -336,9 +336,11 @@ die_sig:
 
 	if (user_mode(regs) && show_unhandled_signals &&
 		unhandled_signal(current, SIGILL) && printk_ratelimit()) {
-		pr_info("%s[%d]: undefined instruction: pc=%p\n",
+		pr_err("%s[%d]: undefined instruction: pc=%p\n",
 			current->comm, task_pid_nr(current), pc);
-		dump_instr(KERN_INFO, regs);
+		dump_instr(KERN_ERR, regs);
+		if (is_global_init(current))
+			__show_regs(regs);
 	}
 
 	info.si_signo = SIGILL;

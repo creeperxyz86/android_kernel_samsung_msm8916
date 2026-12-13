@@ -790,6 +790,9 @@ static int init_watchdog(void)
 	return platform_driver_register(&msm_watchdog_driver);
 }
 
+#ifndef EXPORT_COMPAT
+#define EXPORT_COMPAT(com)
+#endif
 EXPORT_COMPAT("qcom,msm-watchdog");
 pure_initcall(init_watchdog);
 MODULE_DESCRIPTION("MSM Watchdog Driver");

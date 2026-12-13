@@ -57,6 +57,7 @@ struct dm_verity {
 	struct crypto_shash *tfm;
 	u8 *root_digest;	/* digest of the root block */
 	u8 *salt;		/* salt: its size is salt_size */
+	u8 *zero_digest;	/* digest of a zero block (ignore_zero_blocks) */
 	unsigned salt_size;
 	sector_t data_start;	/* data offset in 512-byte sectors */
 	sector_t hash_start;	/* hash start in blocks */
@@ -386,6 +387,33 @@ static int verity_verify_io(struct dm_verity_io *io)
 		}
 
 test_block_hash:
+		if (v->zero_digest &&
+		    !memcmp(io_want_digest(v, io), v->zero_digest,
+			    v->digest_size)) {
+			todo = 1 << v->data_dev_block_bits;
+			do {
+				struct bio_vec *bv;
+				u8 *page;
+				unsigned len;
+
+				BUG_ON(vector >= io->io_vec_size);
+				bv = &io->io_vec[vector];
+				page = kmap_atomic(bv->bv_page);
+				len = bv->bv_len - offset;
+				if (likely(len >= todo))
+					len = todo;
+				memset(page + bv->bv_offset + offset, 0, len);
+				kunmap_atomic(page);
+				offset += len;
+				if (likely(offset == bv->bv_len)) {
+					offset = 0;
+					vector++;
+				}
+				todo -= len;
+			} while (todo);
+			continue;
+		}
+
 		desc = io_hash_desc(v, io);
 		desc->tfm = v->tfm;
 		desc->flags = CRYPTO_TFM_REQ_MAY_SLEEP;
@@ -703,6 +731,7 @@ static void verity_dtr(struct dm_target *ti)
 	if (v->bufio)
 		dm_bufio_client_destroy(v->bufio);
 
+	kfree(v->zero_digest);
 	kfree(v->salt);
 	kfree(v->root_digest);
 
@@ -758,8 +787,8 @@ static int verity_ctr(struct dm_target *ti, unsigned argc, char **argv)
 		goto bad;
 	}
 
-	if (argc < 10 || argc > 11) {
-		ti->error = "Invalid argument count: 10-11 arguments required";
+	if (argc < 10) {
+		ti->error = "Invalid argument count: at least 10 arguments required";
 		r = -EINVAL;
 		goto bad;
 	}
@@ -881,14 +910,81 @@ static int verity_ctr(struct dm_target *ti, unsigned argc, char **argv)
 	}
 
 	if (argc > 10) {
-		if (sscanf(argv[10], "%d%c", &num, &dummy) != 1 ||
-			num < DM_VERITY_MODE_EIO ||
-			num > DM_VERITY_MODE_RESTART) {
-			ti->error = "Invalid mode";
+		if (sscanf(argv[10], "%u%c", &num, &dummy) != 1) {
+			ti->error = "Invalid optional argument count";
 			r = -EINVAL;
 			goto bad;
 		}
-		v->mode = num;
+		if (argc == 11 && num <= DM_VERITY_MODE_RESTART) {
+			v->mode = num;
+		} else {
+			unsigned opt_end = 11 + num;
+			bool need_zero_digest = false;
+
+			if (opt_end != argc) {
+				ti->error = "Invalid optional argument count";
+				r = -EINVAL;
+				goto bad;
+			}
+			for (i = 11; i < argc; i++) {
+				if (!strcasecmp(argv[i], "ignore_corruption")) {
+					v->mode = DM_VERITY_MODE_LOGGING;
+				} else if (!strcasecmp(argv[i], "restart_on_corruption")) {
+					v->mode = DM_VERITY_MODE_RESTART;
+				} else if (!strcasecmp(argv[i], "ignore_zero_blocks")) {
+					need_zero_digest = true;
+				} else if (!strcasecmp(argv[i], "check_at_most_once")) {
+					/* accepted */
+				} else if (!strcasecmp(argv[i], "use_fec_from_device") ||
+					   !strcasecmp(argv[i], "fec_roots") ||
+					   !strcasecmp(argv[i], "fec_blocks") ||
+					   !strcasecmp(argv[i], "fec_start")) {
+					if (i + 1 >= argc) {
+						ti->error = "Missing FEC parameter argument";
+						r = -EINVAL;
+						goto bad;
+					}
+					i++;
+				} else {
+					ti->error = "Unrecognized verity option";
+					r = -EINVAL;
+					goto bad;
+				}
+			}
+			if (need_zero_digest) {
+				struct shash_desc *desc;
+				unsigned blk_bytes = 1U << v->data_dev_block_bits;
+				u8 *zero_buf;
+
+				v->zero_digest = kmalloc(v->digest_size, GFP_KERNEL);
+				desc = kmalloc(v->shash_descsize, GFP_KERNEL);
+				zero_buf = kzalloc(blk_bytes, GFP_KERNEL);
+				if (!v->zero_digest || !desc || !zero_buf) {
+					kfree(desc);
+					kfree(zero_buf);
+					ti->error = "Cannot allocate zero digest";
+					r = -ENOMEM;
+					goto bad;
+				}
+				desc->tfm = v->tfm;
+				desc->flags = CRYPTO_TFM_REQ_MAY_SLEEP;
+				r = crypto_shash_init(desc);
+				if (!r && v->version >= 1 && v->salt_size)
+					r = crypto_shash_update(desc, v->salt, v->salt_size);
+				if (!r)
+					r = crypto_shash_update(desc, zero_buf, blk_bytes);
+				if (!r && !v->version && v->salt_size)
+					r = crypto_shash_update(desc, v->salt, v->salt_size);
+				if (!r)
+					r = crypto_shash_final(desc, v->zero_digest);
+				kfree(desc);
+				kfree(zero_buf);
+				if (r) {
+					ti->error = "Cannot compute zero digest";
+					goto bad;
+				}
+			}
+		}
 	}
 
 	v->hash_per_block_bits =

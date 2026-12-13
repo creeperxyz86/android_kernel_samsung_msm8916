@@ -154,6 +154,9 @@ void __init arm64_memblock_init(void)
 	memblock_reserve(__pa(swapper_pg_dir), SWAPPER_DIR_SIZE);
 	memblock_reserve(__pa(idmap_pg_dir), IDMAP_DIR_SIZE);
 
+	/* pstore/ramoops buffer; must match ramoops.mem_address and mem_size on the cmdline */
+	memblock_reserve(0x9ff80000, 0x80000);
+
 	early_init_fdt_scan_reserved_mem();
 
 	/* 4GB maximum for 32-bit only capable devices */

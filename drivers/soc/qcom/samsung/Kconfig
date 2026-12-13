@@ -173,3 +173,42 @@ config SEC_USE_FLASH_THERMISTOR
 	default n
 	help
 	  Use thermistor driver for checking temperature near flash led.
+
+if ARM64
+
+config SEC_O7_PROJECT
+	bool "Samsung O7 Project"
+	depends on ARCH_MSM8916
+	default n
+
+config MACH_O7_SWA_OPEN
+	bool "Samsung O7 SWA Open"
+	depends on SEC_O7_PROJECT
+	default n
+
+config RESTART_REASON_SEC_PARAM
+	bool "Restart reason in sec_param"
+	select SEC_DEBUG
+	default n
+
+config USER_RESET_DEBUG
+	bool "Samsung user reset debug"
+	default n
+
+config MSM_SMCMOD
+	bool "MSM SMCMOD"
+	default n
+
+config MSM_DIRECT_SCLK_ACCESS
+	bool "MSM direct sclk access"
+	default n
+
+config SENSORS_ADSP
+	bool "Sensors ADSP"
+	default n
+
+config MSM_ENABLE_WDOG_DEBUG_CONTROL
+	bool "MSM enable wdog debug control"
+	default n
+
+endif

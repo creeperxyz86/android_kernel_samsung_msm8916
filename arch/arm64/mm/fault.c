@@ -120,9 +120,14 @@ static void __do_user_fault(struct task_struct *tsk, unsigned long addr,
 
 	if (show_unhandled_signals && unhandled_signal(tsk, sig) &&
 	    printk_ratelimit()) {
-		pr_info("%s[%d]: unhandled %s (%d) at 0x%08lx, esr 0x%03x\n",
-			tsk->comm, task_pid_nr(tsk), fault_name(esr), sig,
-			addr, esr);
+		if (is_global_init(tsk))
+			pr_err("%s[%d]: unhandled %s (%d) at 0x%08lx, esr 0x%03x\n",
+			       tsk->comm, task_pid_nr(tsk), fault_name(esr),
+			       sig, addr, esr);
+		else
+			pr_info("%s[%d]: unhandled %s (%d) at 0x%08lx, esr 0x%03x\n",
+				tsk->comm, task_pid_nr(tsk), fault_name(esr),
+				sig, addr, esr);
 		show_pte(tsk->mm, addr);
 		show_regs(regs);
 	}

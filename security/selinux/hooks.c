@@ -105,6 +105,7 @@ static atomic_t selinux_secmark_refcount = ATOMIC_INIT(0);
 
 #ifdef CONFIG_SECURITY_SELINUX_DEVELOP
 int selinux_enforcing;
+int selinux_permissive_lock __read_mostly;
 
 static int __init enforcing_setup(char *str)
 {
@@ -114,6 +115,16 @@ static int __init enforcing_setup(char *str)
 	return 1;
 }
 __setup("enforcing=", enforcing_setup);
+
+static int __init androidboot_selinux_setup(char *str)
+{
+	if (str && !strcmp(str, "permissive")) {
+		selinux_enforcing = 0;
+		selinux_permissive_lock = 1;
+	}
+	return 1;
+}
+__setup("androidboot.selinux=", androidboot_selinux_setup);
 #endif
 
 #ifdef CONFIG_SECURITY_SELINUX_BOOTPARAM

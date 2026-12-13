@@ -1284,6 +1284,7 @@ arch_initcall_sync(sec_logger_init);
 /* core reg dump function*/
 static void sec_debug_save_core_reg(struct sec_debug_core_t *core_reg)
 {
+#ifndef CONFIG_ARM64
 	/* we will be in SVC mode when we enter this function. Collect
 	   SVC registers along with cmn registers. */
 	asm("str r0, [%0,#0]\n\t"	/* R0 is pushed first to core_reg */
@@ -1376,12 +1377,14 @@ static void sec_debug_save_core_reg(struct sec_debug_core_t *core_reg)
 	    : "r"(core_reg)			/* input */
 	    : "%r0", "%r1"		/* clobbered registers */
 	);
+#endif
 
 	return;
 }
 
 static void sec_debug_save_mmu_reg(struct sec_debug_mmu_reg_t *mmu_reg)
 {
+#ifndef CONFIG_ARM64
 	asm("mrc    p15, 0, r1, c1, c0, 0\n\t"	/* SCTLR */
 	    "str r1, [%0]\n\t"
 	    "mrc    p15, 0, r1, c2, c0, 0\n\t"	/* TTBR0 */
@@ -1418,6 +1421,7 @@ static void sec_debug_save_mmu_reg(struct sec_debug_mmu_reg_t *mmu_reg)
 	    : "r"(mmu_reg)			/* input */
 	    : "%r1", "memory"			/* clobbered register */
 	);
+#endif
 }
 
 static void sec_debug_save_context(void)
@@ -1452,7 +1456,9 @@ static void sec_debug_set_upload_magic(unsigned magic)
 	__raw_writel(magic, restart_reason);
 
 	flush_cache_all();
+#ifndef CONFIG_ARM64
 	outer_flush_all();
+#endif
 }
 
 static int sec_debug_normal_reboot_handler(struct notifier_block *nb,
@@ -1491,7 +1497,9 @@ void sec_debug_hw_reset(void)
 						init_uts_ns.name.version);
 	pr_emerg("(%s) rebooting...\n", __func__);
 	flush_cache_all();
+#ifndef CONFIG_ARM64
 	outer_flush_all();
+#endif
 	do_msm_restart(0, "sec_debug_hw_reset");
 
 	while (1)
@@ -1508,7 +1516,9 @@ void sec_peripheral_secure_check_fail(void)
         pr_emerg("(%s) %s\n", __func__, sec_build_info);
         pr_emerg("(%s) rebooting...\n", __func__);
         flush_cache_all();
+#ifndef CONFIG_ARM64
         outer_flush_all();
+#endif
         do_msm_restart(0, "peripheral_hw_reset");
 
         while (1)
@@ -1784,10 +1794,17 @@ int sec_debug_save_die_info(const char *str, struct pt_regs *regs)
 {
 	if (!secdbg_krait)
 		return -ENOMEM;
+#ifdef CONFIG_ARM64
+	snprintf(secdbg_krait->excp.pc_sym, sizeof(secdbg_krait->excp.pc_sym),
+		"%pS", (void *)regs->pc);
+	snprintf(secdbg_krait->excp.lr_sym, sizeof(secdbg_krait->excp.lr_sym),
+		"%pS", (void *)regs->regs[30]);
+#else
 	snprintf(secdbg_krait->excp.pc_sym, sizeof(secdbg_krait->excp.pc_sym),
 		"%pS", (void *)regs->ARM_pc);
 	snprintf(secdbg_krait->excp.lr_sym, sizeof(secdbg_krait->excp.lr_sym),
 		"%pS", (void *)regs->ARM_lr);
+#endif
 
 	return 0;
 }

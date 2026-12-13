@@ -168,6 +168,14 @@ static ssize_t sel_write_enforce(struct file *file, const char __user *buf,
 		goto out;
 
 	if (new_value != selinux_enforcing) {
+#ifdef CONFIG_SECURITY_SELINUX_DEVELOP
+		extern int selinux_permissive_lock;
+		if (selinux_permissive_lock && new_value) {
+			pr_warn("SELinux: permissive locked by androidboot.selinux=permissive; ignoring enforcing=1\n");
+			length = count;
+			goto out;
+		}
+#endif
 		length = task_has_security(current, SECURITY__SETENFORCE);
 		if (length)
 			goto out;

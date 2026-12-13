@@ -849,6 +849,7 @@ config UID_CPUTIME
 
 config SEC_MISC
 	bool "Samsung P series miscellaneous driver"
+	select SEC_DEBUG
 	default n
 	---help---
 	  Samsung P series miscellaneous driver

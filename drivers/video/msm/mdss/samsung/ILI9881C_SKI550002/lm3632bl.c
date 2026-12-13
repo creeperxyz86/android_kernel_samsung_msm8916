@@ -26,7 +26,9 @@
 #include <linux/gpio.h>
 #include <linux/miscdevice.h>
 #include <linux/regulator/consumer.h>
+#ifndef CONFIG_ARM64
 #include <asm/mach-types.h>
+#endif
 #include <linux/device.h>
 #include <linux/of_gpio.h>
 #include <linux/mfd/lm3632.h>

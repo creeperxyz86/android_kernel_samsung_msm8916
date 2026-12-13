@@ -1774,9 +1774,35 @@ static void cgroup_kill_sb(struct super_block *sb) {
 	cgroup_drop_root(root);
 }
 
+static DECLARE_WAIT_QUEUE_HEAD(cgroup_events_wq);
+
+static int cgroup_events_show(struct cgroup *cgrp, struct cftype *cft,
+			      struct seq_file *seq)
+{
+	int populated = cgroup_task_count(cgrp) > 0 ||
+			!list_empty(&cgrp->children);
+	seq_printf(seq, "populated %d\n", populated ? 1 : 0);
+	return 0;
+}
+
+static struct dentry *cgroup2_mount(struct file_system_type *fs_type,
+			 int flags, const char *unused_dev_name,
+			 void *data)
+{
+	char opts_buf[] = "none,name=cgroup2";
+
+	return cgroup_mount(fs_type, flags, unused_dev_name, opts_buf);
+}
+
 static struct file_system_type cgroup_fs_type = {
 	.name = "cgroup",
 	.mount = cgroup_mount,
+	.kill_sb = cgroup_kill_sb,
+};
+
+static struct file_system_type cgroup2_fs_type = {
+	.name = "cgroup2",
+	.mount = cgroup2_mount,
 	.kill_sb = cgroup_kill_sb,
 };
 
@@ -2425,10 +2451,27 @@ static int cgroup_seqfile_release(struct inode *inode, struct file *file)
 	return single_release(inode, file);
 }
 
+static unsigned int cgroup_seqfile_poll(struct file *file, poll_table *wait)
+{
+	struct seq_file *seq = file->private_data;
+	struct cgroup_seqfile_state *state = seq ? seq->private : NULL;
+
+	if (state && state->cft &&
+	    state->cft->read_seq_string == cgroup_events_show) {
+		poll_wait(file, &cgroup_events_wq, wait);
+		if (cgroup_task_count(state->cgroup) == 0 &&
+		    list_empty(&state->cgroup->children))
+			return POLLIN | POLLRDNORM | POLLPRI;
+		return POLLIN | POLLRDNORM;
+	}
+	return DEFAULT_POLLMASK;
+}
+
 static const struct file_operations cgroup_seqfile_operations = {
 	.read = seq_read,
 	.write = cgroup_file_write,
 	.llseek = seq_lseek,
+	.poll = cgroup_seqfile_poll,
 	.release = cgroup_seqfile_release,
 };
 
@@ -4016,6 +4059,15 @@ static struct cftype files[] = {
 	{ }	/* terminate */
 };
 
+static struct cftype cgroup2_files[] = {
+	{
+		.name = CGROUP_FILE_GENERIC_PREFIX "events",
+		.read_seq_string = cgroup_events_show,
+		.mode = S_IRUGO,
+	},
+	{ }	/* terminate */
+};
+
 /**
  * cgroup_populate_dir - selectively creation of files in a directory
  * @cgrp: target cgroup
@@ -4032,6 +4084,11 @@ static int cgroup_populate_dir(struct cgroup *cgrp, bool base_files,
 		err = cgroup_addrm_files(cgrp, NULL, files, true);
 		if (err < 0)
 			return err;
+		if (!strcmp(cgrp->root->name, "cgroup2")) {
+			err = cgroup_addrm_files(cgrp, NULL, cgroup2_files, true);
+			if (err < 0)
+				return err;
+		}
 	}
 
 	/* process cftsets of each subsystem */
@@ -4685,6 +4742,9 @@ int __init cgroup_init(void)
 		goto out;
 	}
 
+	if (register_filesystem(&cgroup2_fs_type) < 0)
+		pr_warn("cgroup: failed to register cgroup2 compatibility fs\n");
+
 	proc_create("cgroups", 0, NULL, &proc_cgroupstats_operations);
 
 out:
@@ -4969,6 +5029,7 @@ void cgroup_exit(struct task_struct *tsk, int run_callbacks)
 	task_unlock(tsk);
 
 	put_css_set_taskexit(cg);
+	wake_up_all(&cgroup_events_wq);
 }
 
 static void check_for_release(struct cgroup *cgrp)

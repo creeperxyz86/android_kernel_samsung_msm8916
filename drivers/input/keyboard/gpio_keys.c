@@ -35,6 +35,7 @@
 #if defined(CONFIG_SEC_DEBUG)
 #include <linux/sec_debug.h>
 #endif
+#include <linux/sec_class.h>
 #include <linux/pinctrl/consumer.h>
 #include <linux/syscore_ops.h>
 

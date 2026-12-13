@@ -88,6 +88,13 @@ static struct {
 	.special_mark_4 = (('p' << 24) | ('l' << 16) | ('o' << 8) | ('g' << 0)),
 };
 
+#ifdef CONFIG_PHYS_OFFSET
+#define SEC_PHYS_OFFSET CONFIG_PHYS_OFFSET
+#else
+#include <asm/memory.h>
+#define SEC_PHYS_OFFSET PHYS_OFFSET
+#endif
+
 static void sec_getlog_trim(unsigned int *val)
 {
 	*val = (*val) & 0x0FFFFFFF;
@@ -98,13 +105,13 @@ void sec_getlog_supply_loggerinfo(void *p_main,
 {
 	pr_info("%s: 0x%p 0x%p 0x%p 0x%p\n", __func__, p_main, p_radio,
 		p_events, p_system);
-	plat_log_mark.p_main = p_main + CONFIG_PHYS_OFFSET;
+	plat_log_mark.p_main = p_main + SEC_PHYS_OFFSET;
 	sec_getlog_trim((unsigned int *)&plat_log_mark.p_main);
-	plat_log_mark.p_radio = p_radio + CONFIG_PHYS_OFFSET;
+	plat_log_mark.p_radio = p_radio + SEC_PHYS_OFFSET;
 	sec_getlog_trim((unsigned int *)&plat_log_mark.p_radio);
-	plat_log_mark.p_events = p_events + CONFIG_PHYS_OFFSET;
+	plat_log_mark.p_events = p_events + SEC_PHYS_OFFSET;
 	sec_getlog_trim((unsigned int *)&plat_log_mark.p_events);
-	plat_log_mark.p_system = p_system + CONFIG_PHYS_OFFSET;
+	plat_log_mark.p_system = p_system + SEC_PHYS_OFFSET;
 	sec_getlog_trim((unsigned int *)&plat_log_mark.p_system);
 }
 EXPORT_SYMBOL(sec_getlog_supply_loggerinfo);
@@ -125,7 +132,7 @@ static struct {
 void sec_getlog_supply_kloginfo(void *klog_buf)
 {
 	pr_info("%s: 0x%p\n", __func__, klog_buf);
-	kernel_log_mark.klog_buf = klog_buf + CONFIG_PHYS_OFFSET;
+	kernel_log_mark.klog_buf = klog_buf + SEC_PHYS_OFFSET;
 	sec_getlog_trim((unsigned int *)&kernel_log_mark.klog_buf);
 }
 EXPORT_SYMBOL(sec_getlog_supply_kloginfo);

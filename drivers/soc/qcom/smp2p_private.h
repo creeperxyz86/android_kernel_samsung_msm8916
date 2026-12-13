@@ -16,6 +16,7 @@
 
 #include <linux/types.h>
 #include <linux/spinlock.h>
+#include <linux/io.h>
 #include <linux/ipc_logging.h>
 #include "smp2p_private_api.h"
 
@@ -48,6 +49,18 @@
 		hdr_val = (hdr_val & ~(mask)) \
 		| (((new_value) << (bit)) & (mask)); \
 	}
+
+#define SMP2P_GET_BITS_IO(hdr_val, mask, bit) \
+	((readl_relaxed((__force const volatile void __iomem *)&(hdr_val)) & \
+		(mask)) >> (bit))
+#define SMP2P_SET_BITS_IO(hdr_val, mask, bit, new_value) \
+	do { \
+		uint32_t __val = readl_relaxed( \
+			(__force const volatile void __iomem *)&(hdr_val)); \
+		__val = (__val & ~(mask)) | (((new_value) << (bit)) & (mask)); \
+		writel_relaxed(__val, \
+			(__force volatile void __iomem *)&(hdr_val)); \
+	} while (0)
 
 #define SMP2P_GET_LOCAL_PID(hdr) \
 	SMP2P_GET_BITS(hdr, SMP2P_LOCAL_PID_MASK, SMP2P_LOCAL_PID_BIT)
@@ -92,6 +105,30 @@
 			SMP2P_FLAGS_RESTART_ACK_BIT)
 #define SMP2P_SET_RESTART_ACK(hdr, value) \
 	SMP2P_SET_BITS(hdr, SMP2P_FLAGS_RESTART_ACK_MASK, \
+			SMP2P_FLAGS_RESTART_ACK_BIT, value)
+
+#define SMP2P_GET_LOCAL_PID_IO(hdr) \
+	SMP2P_GET_BITS_IO(hdr, SMP2P_LOCAL_PID_MASK, SMP2P_LOCAL_PID_BIT)
+#define SMP2P_GET_REMOTE_PID_IO(hdr) \
+	SMP2P_GET_BITS_IO(hdr, SMP2P_REMOTE_PID_MASK, SMP2P_REMOTE_PID_BIT)
+#define SMP2P_GET_VERSION_IO(hdr) \
+	SMP2P_GET_BITS_IO(hdr, SMP2P_VERSION_MASK, SMP2P_VERSION_BIT)
+#define SMP2P_SET_VERSION_IO(hdr, version) \
+	SMP2P_SET_BITS_IO(hdr, SMP2P_VERSION_MASK, SMP2P_VERSION_BIT, version)
+#define SMP2P_GET_FEATURES_IO(hdr) \
+	SMP2P_GET_BITS_IO(hdr, SMP2P_FEATURE_MASK, SMP2P_FEATURE_BIT)
+#define SMP2P_GET_ENT_TOTAL_IO(hdr) \
+	SMP2P_GET_BITS_IO(hdr, SMP2P_ENT_TOTAL_MASK, SMP2P_ENT_TOTAL_BIT)
+#define SMP2P_GET_ENT_VALID_IO(hdr) \
+	SMP2P_GET_BITS_IO(hdr, SMP2P_ENT_VALID_MASK, SMP2P_ENT_VALID_BIT)
+#define SMP2P_SET_ENT_VALID_IO(hdr, entries) \
+	SMP2P_SET_BITS_IO(hdr, SMP2P_ENT_VALID_MASK, SMP2P_ENT_VALID_BIT, \
+		entries)
+#define SMP2P_GET_RESTART_DONE_IO(hdr) \
+	SMP2P_GET_BITS_IO(hdr, SMP2P_FLAGS_RESTART_DONE_MASK, \
+			SMP2P_FLAGS_RESTART_DONE_BIT)
+#define SMP2P_SET_RESTART_ACK_IO(hdr, value) \
+	SMP2P_SET_BITS_IO(hdr, SMP2P_FLAGS_RESTART_ACK_MASK, \
 			SMP2P_FLAGS_RESTART_ACK_BIT, value)
 
 /* Loopback Command Macros */
@@ -218,7 +255,7 @@ struct msm_smp2p_remote_mock {
 	struct completion cb_completion;
 };
 
-void smp2p_init_header(struct smp2p_smem *header_ptr, int local_pid,
+void smp2p_init_header(struct smp2p_smem __iomem *header_ptr, int local_pid,
 		int remote_pid, uint32_t features, uint32_t version);
 void *msm_smp2p_get_remote_mock(void);
 int smp2p_remote_mock_rx_interrupt(void);
