@@ -26,16 +26,24 @@ static void zcomp_lz4_destroy(void *private)
 static int zcomp_lz4_compress(const unsigned char *src, unsigned char *dst,
 		size_t *dst_len, void *private)
 {
-	/* return  : Success if return 0 */
-	return lz4_compress(src, PAGE_SIZE, dst, dst_len, private);
+	int ret;
+
+	ret = LZ4_compress_default(src, dst, PAGE_SIZE, PAGE_SIZE * 2, private);
+	if (!ret)
+		return -EINVAL;
+	*dst_len = ret;
+	return 0;
 }
 
 static int zcomp_lz4_decompress(const unsigned char *src, size_t src_len,
 		unsigned char *dst)
 {
-	size_t dst_len = PAGE_SIZE;
-	/* return  : Success if return 0 */
-	return lz4_decompress_unknownoutputsize(src, src_len, dst, &dst_len);
+	int ret;
+
+	ret = LZ4_decompress_safe(src, dst, src_len, PAGE_SIZE);
+	if (ret != PAGE_SIZE)
+		return ret < 0 ? ret : -EINVAL;
+	return 0;
 }
 
 struct zcomp_backend zcomp_lz4 = {
