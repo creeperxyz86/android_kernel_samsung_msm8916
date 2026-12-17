@@ -1735,3 +1735,73 @@ static inline void account_reset_rq(struct rq *rq)
 	rq->prev_steal_time_rq = 0;
 #endif
 }
+
+extern struct rq *task_rq_lock(struct task_struct *p, unsigned long *flags);
+extern void task_rq_unlock(struct rq *rq, struct task_struct *p, unsigned long *flags);
+extern unsigned long calc_load(unsigned long load, unsigned long exp, unsigned long active);
+extern unsigned long calc_load_n(unsigned long load, unsigned long exp,
+				 unsigned long active, unsigned int n);
+
+#include <linux/psi.h>
+
+#ifdef CONFIG_PSI
+static inline void psi_enqueue(struct task_struct *p, bool wakeup)
+{
+	int clear = 0, set = TSK_RUNNING;
+
+	if (psi_disabled)
+		return;
+
+	if (wakeup && (p->psi_flags & TSK_IOWAIT))
+		clear |= TSK_IOWAIT;
+
+	if (p->in_memstall)
+		set |= TSK_MEMSTALL;
+
+	psi_task_change(p, clear, set);
+}
+
+static inline void psi_dequeue(struct task_struct *p, bool sleep)
+{
+	int clear = TSK_RUNNING;
+	int set = 0;
+
+	if (psi_disabled)
+		return;
+
+	if (!sleep) {
+		clear |= p->psi_flags & (TSK_MEMSTALL | TSK_MEMSTALL_RUNNING | TSK_IOWAIT);
+	} else {
+		if (p->in_iowait)
+			set |= TSK_IOWAIT;
+	}
+
+	psi_task_change(p, clear, set);
+}
+
+static inline void psi_ttwu_dequeue(struct task_struct *p)
+{
+	if (psi_disabled)
+		return;
+
+	if (unlikely(p->psi_flags)) {
+		struct rq *rq = task_rq(p);
+
+		raw_spin_lock(&rq->lock);
+		psi_task_change(p, p->psi_flags, 0);
+		raw_spin_unlock(&rq->lock);
+	}
+}
+
+static inline void psi_sched_switch(struct task_struct *prev,
+				    struct task_struct *next)
+{
+	psi_task_switch(prev, next);
+}
+#else /* CONFIG_PSI */
+static inline void psi_enqueue(struct task_struct *p, bool wakeup) {}
+static inline void psi_dequeue(struct task_struct *p, bool sleep) {}
+static inline void psi_ttwu_dequeue(struct task_struct *p) {}
+static inline void psi_sched_switch(struct task_struct *prev,
+				    struct task_struct *next) {}
+#endif /* CONFIG_PSI */

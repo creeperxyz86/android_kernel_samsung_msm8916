@@ -32,3 +32,4 @@ proc-$(CONFIG_PRINTK)	+= kmsg.o
 proc-$(CONFIG_PROC_PAGE_MONITOR)	+= page.o
 proc-$(CONFIG_PROC_STLOG)	+= stlog.o
 proc-$(CONFIG_PROC_AVC) += proc_avc.o
+proc-$(CONFIG_PSI)	+= psi.o

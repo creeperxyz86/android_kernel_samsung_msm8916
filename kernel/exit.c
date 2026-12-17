@@ -54,6 +54,7 @@
 #include <linux/writeback.h>
 #include <linux/shm.h>
 #include <linux/cpufreq.h>
+#include <linux/psi.h>
 
 #include <asm/uaccess.h>
 #include <asm/unistd.h>
@@ -840,6 +841,14 @@ void do_exit(long code)
 	 * because of cgroup mode, must be called before cgroup_exit()
 	 */
 	perf_event_exit_task(tsk);
+
+#ifdef CONFIG_PSI
+	if (unlikely(tsk->in_memstall)) {
+		unsigned long pflags = 0;
+
+		psi_memstall_leave(&pflags);
+	}
+#endif
 
 	cgroup_exit(tsk, 1);
 

@@ -40,6 +40,7 @@
 #include <linux/freezer.h>
 #include <linux/memcontrol.h>
 #include <linux/delayacct.h>
+#include <linux/psi.h>
 #include <linux/sysctl.h>
 #include <linux/oom.h>
 #include <linux/prefetch.h>
@@ -2520,8 +2521,10 @@ static unsigned long do_try_to_free_pages(struct zonelist *zonelist,
 	struct zone *zone;
 	unsigned long writeback_threshold;
 	bool aborted_reclaim;
+	unsigned long pflags;
 
 	delayacct_freepages_start();
+	psi_memstall_enter(&pflags);
 
 	if (global_reclaim(sc))
 		count_vm_event(ALLOCSTALL);
@@ -2581,6 +2584,7 @@ static unsigned long do_try_to_free_pages(struct zonelist *zonelist,
 	} while (--sc->priority >= 0 && !aborted_reclaim);
 
 out:
+	psi_memstall_leave(&pflags);
 	delayacct_freepages_end();
 
 	if (sc->nr_reclaimed)
